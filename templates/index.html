@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VoltStore | Premium Power Hub</title>
+    <link rel="stylesheet" href="/static/style.css?v=2.0">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700;900&display=swap" rel="stylesheet">
+</head>
+<body>
+
+<div id="cart-overlay" onclick="toggleCart()"></div>
+
+<nav class="navbar">
+    <div class="logo">⚡ VOLT<span>STORE</span></div>
+    
+    <div class="nav-right">
+        <div id="chat-trigger" onclick="toggleChat()">
+            <div class="pulse-ring"></div>
+            <i class="fa-solid fa-bolt-lightning"></i>
+            <span class="expert-status">AI EXPERT</span>
+        </div>
+        
+        <div class="cart-trigger" onclick="toggleCart()">
+            <i class="fa-solid fa-bag-shopping"></i>
+            <span id="cart-badge">0</span>
+        </div>
+    </div>
+</nav>
+
+<div class="container">
+    <header class="hero">
+        <h1>Upgrade Your <span>Connection.</span></h1>
+        <p>Premium chargers and accessories engineered for performance.</p>
+    </header>
+
+    <div class="filters">
+        <button onclick="filterShop('All')">All Gear</button>
+        <button onclick="filterShop('Charger')">Chargers</button>
+        <button onclick="filterShop('Cover')">Backcovers</button>
+        <button onclick="filterShop('Power')">Power Banks</button>
+    </div>
+
+    <div class="grid" id="shop-grid"></div>
+</div>
+
+<div id="cart-sidebar" class="cart-closed">
+    <div class="cart-header">
+        <h3>SHOPPING BAG</h3>
+        <button onclick="toggleCart()">&times;</button>
+    </div>
+
+    <div id="cart-items"></div>
+
+    <div class="cart-footer">
+        <div class="total-row"><span>Total:</span> <span id="cart-total" style="color: var(--electric-green);">₹0</span></div>
+        <button class="checkout-btn">SECURE CHECKOUT</button>
+    </div>
+</div>
+
+<div id="chat-window" class="chat-hidden">
+    <div class="chat-glass-header">
+        <div>
+            <div class="online-dot"></div>
+            <span style="font-weight: 700;">VOLT-BOT 2.0</span>
+        </div>
+        <button onclick="toggleChat()">&times;</button>
+    </div>
+    
+    <div id="chat-display">
+        <div class="bot-bubble">System Online. ⚡ Which device are we powering up today?</div>
+    </div>
+
+    <div class="chat-controls">
+        <input type="text" id="chat-input" placeholder="Enter phone model..." onkeypress="if(event.key==='Enter') sendToAI()">
+        <button onclick="sendToAI()"><i class="fa-solid fa-paper-plane"></i></button>
+    </div>
+</div>
+
+<script>
+let cart = [];
+let allProducts = [];
+
+async function init() {
+    const res = await fetch('/api/products');
+    allProducts = await res.json();
+    renderShop(allProducts);
+}
+
+function renderShop(items) {
+    const grid = document.getElementById('shop-grid');
+    grid.innerHTML = items.map((p, index) => `
+        <div class="product-card" style="animation-delay: ${index * 0.1}s">
+            <div class="tag">${p.category}</div>
+            <img src="${p.image}" class="product-img" alt="${p.name}" onerror="this.src='https://via.placeholder.com/300x180/0f1216/00ff88?text=Image+Coming+Soon'">
+            <div class="card-icon"><i class="fa-solid fa-bolt"></i></div>
+            <h3>${p.name}</h3>
+            <p>${p.desc}</p>
+            <div class="price-row">
+                <span>₹${p.price}</span>
+                <button class="add-btn" onclick="handleAddToCart(${p.id})">ADD</button>
+            </div>
+        </div>
+    `).join('');
+}
+
+function filterShop(cat) {
+    if(cat === 'All') renderShop(allProducts);
+    else renderShop(allProducts.filter(p => p.category === cat));
+}
+
+function handleAddToCart(id) {
+    const item = allProducts.find(p => p.id === id);
+    const exists = cart.find(c => c.id === id);
+
+    if (exists) {
+        if (confirm(`You already have ${item.name} in your cart. Add another one?`)) {
+            cart.push(item);
+        }
+    } else {
+        cart.push(item);
+    }
+    updateCartUI();
+    
+    // Automatically open cart to show feedback
+    if(document.getElementById('cart-sidebar').classList.contains('cart-closed')) {
+        toggleCart();
+    }
+}
+
+function updateCartUI() {
+    document.getElementById('cart-badge').innerText = cart.length;
+    const itemsBox = document.getElementById('cart-items');
+
+    if(cart.length === 0) {
+        itemsBox.innerHTML = '<div style="text-align:center; opacity:0.5; margin-top: 50px;"><i class="fa-solid fa-box-open" style="font-size: 3rem; margin-bottom:15px;"></i><p>Your bag is empty.</p></div>';
+    } else {
+        itemsBox.innerHTML = cart.map((c, i) => `
+            <div class="cart-row" style="animation-delay: ${i * 0.05}s">
+                <img src="${c.image}" class="cart-img" onerror="this.src='https://via.placeholder.com/60/0f1216/00ff88'">
+                <div class="item-info">
+                    <strong style="display:block; margin-bottom:5px;">${c.name}</strong>
+                    <small style="color: var(--electric-green); font-weight:bold;">₹${c.price}</small>
+                </div>
+                <i class="fa-solid fa-trash-can" onclick="removeFromCart(${i})"></i>
+            </div>
+        `).join('');
+    }
+
+    const total = cart.reduce((sum, item) => sum + item.price, 0);
+    document.getElementById('cart-total').innerText = `₹${total}`;
+}
+
+function removeFromCart(index) {
+    cart.splice(index, 1);
+    updateCartUI();
+}
+
+function toggleCart() {
+    document.getElementById('cart-sidebar').classList.toggle('cart-closed');
+    document.getElementById('cart-overlay').classList.toggle('active');
+}
+
+function toggleChat() {
+    const win = document.getElementById('chat-window');
+    win.classList.toggle('chat-hidden');
+    win.classList.toggle('chat-visible');
+}
+
+async function sendToAI() {
+    const input = document.getElementById('chat-input');
+    const display = document.getElementById('chat-display');
+    const msg = input.value.trim();
+    if(!msg) return;
+
+    // 1. Add User Message
+    display.innerHTML += `<div class="user-bubble">${msg}</div>`;
+    input.value = "";
+    display.scrollTop = display.scrollHeight;
+
+    // 2. Add Typing Indicator
+    const typingId = 'typing-' + Date.now();
+    display.innerHTML += `
+        <div class="bot-bubble" id="${typingId}">
+            <div class="typing-dots"><span></span><span></span><span></span></div>
+        </div>`;
+    display.scrollTop = display.scrollHeight;
+
+    // 3. Fetch Data (with a slight delay to show the awesome animation)
+    setTimeout(async () => {
+        try {
+            const res = await fetch('/chat', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({message: msg})
+            });
+
+            const data = await res.json();
+            let reply = data.result.status === 'success'
+                ? `⚡ <strong>Optimized:</strong> Use a ${data.result.data.max_watt} ${data.result.data.type} charger.`
+                : data.result.message;
+
+            // Remove typing indicator and add real message
+            document.getElementById(typingId).remove();
+            display.innerHTML += `<div class="bot-bubble">${reply}</div>`;
+            display.scrollTop = display.scrollHeight;
+            
+        } catch (error) {
+            document.getElementById(typingId).remove();
+            display.innerHTML += `<div class="bot-bubble">Connection weak. Try again!</div>`;
+        }
+    }, 800); // 800ms delay for visual effect
+}
+
+init();
+</script>
+
+</body>
+</html>
